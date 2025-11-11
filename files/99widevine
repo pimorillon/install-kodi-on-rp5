@@ -1,0 +1,3 @@
+DPkg::Post-Invoke {
+  "if [ -f /opt/WidevineCdm/_platform_specific/linux_arm64/libwidevinecdm.so ]; then /root/install_widevine_kodi.sh; fi";
+};

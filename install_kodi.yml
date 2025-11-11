@@ -1,0 +1,128 @@
+---
+- name: Setup Kodi on Raspberry Pi 5 
+  hosts: rpi5
+  become: true
+  vars:
+    hostname_name: rivendell
+    kodi_backup_src: "./kodi.bak/test"  # path on control host
+
+  tasks:
+    - name: Set hostname
+      hostname:
+        name: "{{ hostname_name }}"
+
+    - name: Update /etc/hosts with new hostname
+      lineinfile:
+        path: /etc/hosts
+        regexp: '127\.0\.1\.1'
+        line: "127.0.1.1 {{ hostname_name }}"
+        
+    - name: Set timezone to Europe/Paris
+      command: timedatectl set-timezone Europe/Paris
+      
+    - name: Configure static DNS
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          nameserver 192.168.1.1
+
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+    
+    - name: Upgrade system
+      apt:
+        upgrade: dist
+    
+    - name: Install vim
+      apt:
+        name:
+          - vim
+        state: present
+
+    - name: Remove default pi home directory
+      file:
+        path: /home/pi
+
+    - name: Disable Bluetooth service
+      systemd:
+        name: bluetooth.service
+        enabled: no
+        masked: yes
+        state: stopped
+    
+    - name: Reload systemd daemon after removing units
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Copy widevine hook
+      ansible.builtin.copy:
+        src: files/99widevine
+        dest: /etc/apt/apt.conf.d/99widevine
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Copy widevine script
+      ansible.builtin.copy:
+        src: files/install_widevine_kodi.sh
+        dest: /root/install_widevine_kodi.sh
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Install Kodi and dependencies
+      apt:
+        name:
+          - kodi
+          - kodi-inputstream-adaptive
+          - kodi-eventclients-common
+          - kodi-pvr-iptvsimple
+          - libwidevinecdm0
+        state: present
+
+    - name: Copy config.txt to enable codec
+      ansible.builtin.copy:
+        src: files/config.txt
+        dest: /boot/firmware/config.txt
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Fix ownership of Kodi folder
+      ansible.builtin.command: chown -R {{ ansible_user }}:{{ ansible_user }} /home/{{ ansible_user }}/.kodi
+
+#    - name: Copy Kodi backup recursively
+#      ansible.builtin.copy:
+#        src: "{{ kodi_backup_src }}/"
+#        dest: /home/{{ ansible_user }}/.kodi/
+#        owner: "{{ ansible_user }}"
+#        group: "{{ ansible_user }}"
+#        mode: '0755'
+#        recurse: yes
+
+    - name: Copy custom kodi-hdmi.service
+      ansible.builtin.copy:
+        src: files/kodi-hdmi.service
+        dest: /etc/systemd/system/kodi-hdmi.service
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Copy custom script kodi-hdmi.sh
+      ansible.builtin.copy:
+        src: files/kodi-hdmi.sh
+        dest: /root/kodi-hdmi.sh
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Reload systemd daemon
+      systemd:
+        daemon_reload: yes
+
+    - name: Enable and start kodi-hdmi service
+      systemd:
+        name: kodi-hdmi.service
+        enabled: yes
+

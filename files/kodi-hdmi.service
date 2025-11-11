@@ -1,0 +1,16 @@
+[Unit]
+Description=Kodi auto HDMI service
+After=network.target sound.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/root/kodi-hdmi.sh
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
